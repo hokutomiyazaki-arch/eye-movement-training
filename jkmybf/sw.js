@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eye-movement-training-v40';
+const CACHE_NAME = 'eye-movement-training-v40-gate1';
 const ASSETS = [
   './',
   './index.html',
