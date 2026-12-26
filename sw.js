@@ -1,39 +1,22 @@
-const CACHE_NAME = 'eye-movement-training-v40';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './FNT512.png',
-  './FNT512-transparent.png'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
-  );
-  self.skipWaiting();
-});
-
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', event => {
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      const fetched = fetch(event.request).then(response => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || fetched;
-    })
-  );
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const escaped = scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const KEY_RE = new RegExp('^' + escaped + '[abcdefghjkmnpqrstuvwxyz23456789]{6}/');
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        if (request.url.startsWith(scope) && !KEY_RE.test(request.url)) await cache.delete(request);
+      }
+      if ((await cache.keys()).length === 0) await caches.delete(name);
+    }
+    await self.registration.unregister();
+    for (const client of await clients.matchAll({type: 'window', includeUncontrolled: true})) {
+      // 自分が操っていない画面の navigate は失敗する（その画面は次に開いたとき行き止まりになる）
+      if (client.url.startsWith(scope) && !KEY_RE.test(client.url)) {
+        try { await client.navigate(client.url); } catch (e) {}
+      }
+    }
+  })());
 });
